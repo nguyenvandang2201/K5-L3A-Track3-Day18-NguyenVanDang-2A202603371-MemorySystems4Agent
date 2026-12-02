@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -122,6 +123,10 @@ _RESIDENCE = r"(?:sống|sinh sống|cư trú|định cư)"
 _LOCATION_FIELD = rf"(?:nơi|chỗ)\s+ở(?:\s+hiện tại)?(?:\s+(?:của\s+)?{_SELF})?"
 _JOB_FIELD = rf"(?:nghề(?:\s+nghiệp)?|công việc)(?:\s+hiện tại)?(?:\s+(?:của\s+)?{_SELF})?"
 _VALUE = r"(?P<value>[^,;!?]+)"
+_CORRECTION_PIVOT = (
+    r"(?:(?:\s+nữa)?\s*,\s*(?:(?:mà|nhưng|và)\s+)?|"
+    r"(?:\s+nữa)?\s+(?:mà|nhưng|và)\s+|\s+nữa\s+)"
+)
 _FACT_PATTERNS = {
     "name": (
         rf"\b{_SELF}\s+tên(?:\s+là)?\s+{_VALUE}",
@@ -134,6 +139,8 @@ _FACT_PATTERNS = {
         rf"(?:sang|về|đến)\s+(?:{_RESIDENCE}\s+(?:ở|tại)\s+)?{_VALUE}",
         rf"\b{_SELF}\s+{_TIME}chuyển\s+(?:(?:về|đến)\s+|sang\s+{_RESIDENCE}\s+(?:ở|tại)\s+){_VALUE}",
         rf"\b{_LOCATION_FIELD}\s+(?:{_TIME}là|{_TIME}(?:cập nhật|chuyển|đổi)\s+từ\s+.+?\s+sang)\s+{_VALUE}",
+        rf"\b{_SELF}\s+{_TIME}không(?:\s+còn)?\s+(?:{_RESIDENCE}\s+)?(?:ở|tại)\s+[^,;]+?"
+        rf"{_CORRECTION_PIVOT}{_TIME}(?:{_RESIDENCE}\s+)?(?:ở|tại)\s+{_VALUE}",
     ),
     "profession": (
         rf"{_SUBJECT}{_TIME}(?:chuyển sang\s+)?làm\s+(?:nghề\s+)?"
@@ -143,7 +150,7 @@ _FACT_PATTERNS = {
         rf"nhân viên|chuyên viên|kiến trúc sư|điều dưỡng|quản lý)\b){_VALUE}",
         rf"\b{_JOB_FIELD}\s+(?:thì\s+)?{_TIME}là\s+{_VALUE}",
         rf"\b{_SELF}\s+(?:không còn|đã thôi|đã nghỉ)\s+làm\s+.+?"
-        rf"(?:,\s*|\s+(?:và|nữa)\s+){_TIME}(?:chuyển sang(?:\s+làm)?|làm)\s+{_VALUE}",
+        rf"{_CORRECTION_PIVOT}{_TIME}(?:chuyển sang(?:\s+làm)?|làm)\s+{_VALUE}",
     ),
     "favorite_drink": (
         rf"\b(?:đồ uống|thức uống)\s+(?:ưa|yêu)\s+thích(?:\s+(?:của\s+)?{_SELF})?\s+là\s+{_VALUE}",
@@ -169,15 +176,33 @@ _FACT_PATTERNS = {
 }
 _QUESTION = re.compile(
     r"\?|(?:^|\s)(?:phải không|đúng không|là gì|tên gì|nghề gì|ở đâu|con gì|"
-    r"gì nhỉ|như thế nào|thế nào)(?:$|[\s.!?])",
+    r"gì nhỉ|như thế nào|thế nào)(?:$|[\s.!?])"
+    r"|^bạn\s+có\s+(?:nghĩ|đoán|biết|nhớ|thấy)\b"
+    rf"|\b(?:{_SELF}\s+có|bạn\s+(?:nghĩ|đoán|biết|nhớ|thấy)|"
+    rf"{_SELF}\s+{_TIME}(?:{_RESIDENCE}\s+)?(?:ở|tại))\b.+\s+(?:không|chưa|à|hả|ư)[.!…]*$",
     re.IGNORECASE,
 )
 _RECALL_COMMAND = re.compile(r"^(?:hãy\s+)?(?:nhắc lại|tóm tắt|nói lại|cho (?:mình|tôi|tớ|em) biết)\b",
                              re.IGNORECASE)
 _NOISE = re.compile(r"\b(?:nếu|giả sử|ví dụ|lúc đầu|trước đây|chỉ là|đùa|tin đồn|nghe nói|"
                     r"đang cân nhắc|có thể sẽ|định sẽ)\b", re.IGNORECASE)
+_JOKE_NOTE = (
+    rf"(?:(?:{_SELF}\s+)?(?:chỉ\s+)?(?:nói\s+)?đùa(?:\s+thôi)?|"
+    r"(?:đó|đấy|vừa rồi)\s+chỉ\s+là\s+(?:câu\s+)?đùa)"
+)
+_JOKE_INTRO = re.compile(rf"^{_JOKE_NOTE}\s*[,;:]", re.IGNORECASE)
+_JOKE_RETRACTION = re.compile(
+    rf"(?:^|[,;]\s*(?:nhưng\s+)?){_JOKE_NOTE}(?:\s+(?:mà|nhé))?[.!…]*$",
+    re.IGNORECASE,
+)
+_REPORTED_QUOTE = re.compile(
+    r"\b(?:bảo|nói|kể|nhắn|viết|hỏi)(?:\s+(?:rằng|là))?\s*:?\s*"
+    r'''(?:"[^"]*"|“[^”]*”|'[^']*'|‘[^’]*’)''',
+    re.IGNORECASE,
+)
 _LOCATION_NOISE = re.compile(
-    r"\b(?:đi họp|du lịch|công tác|dự hội nghị|thăm bạn|khách sạn|quán cà phê)\b",
+    r"\b(?:đi họp|để họp|du lịch|công tác|thăm bạn|khách sạn|quán cà phê|"
+    r"(?:dự|tham dự|tham gia)\s+(?:hội nghị|hội thảo|(?:buổi|cuộc) họp))\b",
     re.IGNORECASE,
 )
 _CLAUSE_END = (
@@ -230,7 +255,7 @@ def _candidate_value(key: str, sentence: str, match: re.Match[str]) -> str:
     if not value or len(value) > 160 or _NOISE.search(value):
         return ""
     if key == "location":
-        clause = re.split(r"[,;]", sentence[match.start():], maxsplit=1)[0]
+        clause = re.split(r"[,;]", sentence[match.start("value"):], maxsplit=1)[0]
         if _LOCATION_NOISE.search(clause) or re.fullmatch(
             r"(?:đó|đây|đâu|nhà|trọ|văn phòng)(?:\s.*)?", value, re.IGNORECASE
         ):
@@ -242,9 +267,18 @@ def _candidate_value(key: str, sentence: str, match: re.Match[str]) -> str:
 
 def extract_profile_updates(message: str) -> dict[str, str]:
     """Extract affirmative statements and prefer the latest value in the text."""
+    text = _REPORTED_QUOTE.sub(" ", unicodedata.normalize("NFC", message or ""))
+    sentences = split_sentences(text)
     updates = {}
-    for sentence in split_sentences(message):
-        if _QUESTION.search(sentence) or _RECALL_COMMAND.search(sentence):
+    for index, sentence in enumerate(sentences):
+        following = sentences[index + 1] if index + 1 < len(sentences) else ""
+        if (
+            _QUESTION.search(sentence)
+            or _RECALL_COMMAND.search(sentence)
+            or _JOKE_INTRO.search(sentence)
+            or _JOKE_RETRACTION.search(sentence)
+            or _JOKE_RETRACTION.fullmatch(following)
+        ):
             continue
         style = _style_preference(sentence)
         if style:

@@ -89,6 +89,61 @@ def test_cross_session_recall(tmp_path: Path) -> None:
     assert reopened.memory_file_size("b") == 0
 
 
+@pytest.mark.parametrize(
+    ("message", "location", "profession"),
+    [
+        pytest.param("Bạn có nghĩ mình ở Nha Trang không", "Pleiku", "kế toán", id="question-without-mark"),
+        pytest.param("Bạn có nghĩ mình ở Nha Trang", "Pleiku", "kế toán", id="question-without-ending-particle"),
+        pytest.param("Mình đang sống ở Huế không", "Pleiku", "kế toán", id="direct-question-without-mark"),
+        pytest.param("Mình nói đùa thôi, mình làm phi hành gia.", "Pleiku", "kế toán", id="joke-before-claim"),
+        pytest.param("Mình làm phi hành gia. Đùa thôi.", "Pleiku", "kế toán", id="joke-next-sentence"),
+        pytest.param("Mình làm phi hành gia, mình chỉ nói đùa thôi.", "Pleiku", "kế toán", id="joke-same-sentence"),
+        pytest.param('An bảo: "Mình ở Huế".', "Pleiku", "kế toán", id="reported-speech"),
+        pytest.param("Mình đang ở Nha Trang để họp với khách hàng.", "Pleiku", "kế toán", id="meeting"),
+        pytest.param("Mình đang ở Nha Trang để tham gia hội thảo.", "Pleiku", "kế toán", id="conference"),
+        pytest.param(
+            "Mình không còn sống ở Pleiku nữa mà đang sống ở Buôn Ma Thuột.",
+            "Buôn Ma Thuột", "kế toán", id="correct-location-without-repeated-subject",
+        ),
+        pytest.param(
+            "Mình không còn làm kế toán mà giờ làm thủ thư.",
+            "Pleiku", "thủ thư", id="correct-profession-without-repeated-subject",
+        ),
+        pytest.param(
+            "Trước đây mình ở Pleiku, nhưng giờ mình sống ở Buôn Ma Thuột.",
+            "Buôn Ma Thuột", "kế toán", id="past-and-current-location",
+        ),
+        pytest.param(
+            'An nói: “Mình làm phi hành gia”. Mình đang sống ở “Buôn Ma Thuột”.',
+            "Buôn Ma Thuột", "kế toán", id="reported-speech-followed-by-a-fact",
+        ),
+        pytest.param(
+            "Mình không ở Pleiku nữa, giờ ở Đồng Hới.",
+            "Đồng Hới", "kế toán", id="short-correction-without-repeated-subject",
+        ),
+        pytest.param(
+            "Mình làm phi hành gia. Đùa thôi. Mình đang sống ở Buôn Ma Thuột.",
+            "Buôn Ma Thuột", "kế toán", id="joke-followed-by-a-fact",
+        ),
+        pytest.param("Mình làm kỹ sư hàng không.", "Pleiku", "kỹ sư hàng không", id="affirmation-ending-in-khong"),
+    ],
+)
+def test_correction_and_noise_after_restart(tmp_path: Path, message: str, location: str, profession: str) -> None:
+    config = make_config(tmp_path)
+    agent = AdvancedAgent(config, force_offline=True)
+    agent.reply("reader", "learn", "Mình đang sống ở Pleiku. Mình làm kế toán.")
+    agent.reply("reader", "update", message)
+
+    restarted = AdvancedAgent(config, force_offline=True)
+    answer = restarted.reply("reader", "fresh", "Nơi ở và nghề hiện tại của mình là gì?")["response"]
+    assert answer == f"Nơi ở hiện tại: {location}. Nghề nghiệp hiện tại: {profession}."
+    assert restarted.profile_store.read_text("reader").splitlines() == [
+        "# Hồ sơ người dùng",
+        f"- Nơi ở hiện tại: {location}",
+        f"- Nghề nghiệp hiện tại: {profession}",
+    ]
+
+
 def test_compact_reduces_prompt_load_on_long_thread(tmp_path: Path) -> None:
     config = make_config(tmp_path)
     baseline = BaselineAgent(config, force_offline=True)
