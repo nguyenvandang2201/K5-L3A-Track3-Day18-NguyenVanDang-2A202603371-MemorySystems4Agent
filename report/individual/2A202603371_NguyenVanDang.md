@@ -5,7 +5,7 @@
 - **Họ và tên** Nguyễn Văn Đăng
 - **MSSV** 2A202603371
 - **Repo cá nhân** [Bản checkout Nguyễn Văn Đăng](https://github.com/nguyenvandang2201/K5-L3A-Track3-Day18-NguyenVanDang-2A202603371-MemorySystems4Agent)
-- **Commit code đã chạy** `da2d27bc56eb49b51ae0a74bae57711848f3962d`
+- **Commit code đã chạy** `357fb66d7f8d688d5f41c7966e97a2a88585100c`
 - **Môi trường kiểm chứng** Windows, Python 3.12.10, pytest 8.4.2, python-dotenv 1.0.1, tabulate 0.9.0. Kiểm tra ngày 02/12/2026.
 
 Từ thư mục gốc, chạy bằng PowerShell. Benchmark dùng ngưỡng mặc định 600 token ước lượng và giữ 4 tin nhắn gần nhất khi nén.
@@ -69,16 +69,17 @@ Runner cấp cùng hội thoại theo cùng thứ tự cho hai agent. Sau mỗi 
 - **Lượt ngắn.** Advanced xử lý thêm 7.780 token prompt ước lượng, tăng 69,15% so với Baseline. Standard không kích hoạt nén với ngưỡng mặc định. Hồ sơ được đưa vào ngữ cảnh nhiều lần, kể cả các lượt recall, và tăng 359 byte.
 - **Lượt dài.** Advanced giảm 12.981 token prompt ước lượng, tương đương 60,45%, sau 7 lần nén. Token hội thoại tăng 71 do đáp án recall dài hơn. Hai đại lượng phản ánh lượng tin nhắn sinh ra và lượng context xử lý ở từng lượt. Hồ sơ tăng 420 byte trong suite này.
 - **Giới hạn.** Bộ trích xuất theo mẫu có thể bỏ sót cách nói mới hoặc hiểu sai lời kể gián tiếp. Summary giữ dữ kiện đã nhận diện và giới hạn trích đoạn nên có thể mất chi tiết kỹ thuật. Dữ kiện sai trong hồ sơ có thể tồn tại đến khi được đính chính. Điểm so chuỗi có thể cao nếu câu trả lời chứa cả dữ kiện mới lẫn dữ kiện cũ. Quality 5,000 phản ánh mức phủ chuỗi và độ dài trên bộ thử offline. Token được ước lượng từ văn bản.
-- **Lỗi phát hiện khi kiểm tra.** Câu hỏi dạng “nơi mình đang sống là gì?” ban đầu chỉ trả lời phần tên. Một danh sách mối quan tâm có kèm cụm mô tả cách trình bày cũng bị loại toàn bộ. Bản cuối bổ sung nhóm cách hỏi về nơi sống và lọc từng mục của danh sách. Autograder và hai bộ benchmark đã được chạy lại.
+- **Kiểm tra thêm C6.** Bản sửa nhận câu đính chính có vế sau lược chủ ngữ, ví dụ “Mình không còn sống ở Pleiku nữa mà đang sống ở Buôn Ma Thuột.” Bộ lọc bỏ qua câu hỏi thiếu dấu hỏi, địa điểm đi họp hoặc dự hội thảo, lời trích dẫn và câu đùa kể cả khi dấu hiệu đùa nằm ở câu ngay sau. Các ca kiểm tra đối chiếu cả nội dung `User.md` và câu trả lời sau khi tạo instance mới. Autograder và benchmark đã được chạy lại.
 
 | Test cá nhân | Điều kiện kiểm chứng |
 |---|---|
 | Đọc, ghi, sửa hồ sơ | Một lần thay thế, chính xác byte UTF-8 và xuống dòng CRLF, phân biệt ID chỉ khác hoa thường, từ chối đường dẫn thoát thư mục. |
 | Nén lịch sử | Nén nhiều lần, giữ tên đã nói từ đầu, giữ đúng recent, summary ngắn hơn phần cũ và thread khác độc lập. |
 | Recall qua phiên | Baseline nhớ cùng thread, Advanced đọc lại khi tạo instance mới và tách user trùng nhãn thread. Ca ngoài dataset chuyển từ Pleiku sang Buôn Ma Thuột, đổi nghề và kiểm tra dữ kiện cũ hay nhiễu không còn trong câu trả lời hoặc hồ sơ. |
+| Đính chính và nhiễu | 16 ca tham số hóa kiểm tra hồ sơ trên đĩa và câu trả lời từ instance mới, gồm các ca khẳng định hợp lệ như “Mình làm kỹ sư hàng không.” |
 | Prompt load | So tổng prompt trên cùng luồng dài. Kiểm tra chính xác phép cộng profile, summary và recent, gồm tin nhắn hiện tại đúng một lần. |
 
-Kết quả trên commit đã nêu gồm 39/39 hash khớp, 20 test hạ tầng đạt, 27 test autograder đạt và 4 test cá nhân đạt, tổng cộng 51/51. [Test cá nhân](../../lab/tests/student/test_agents.py) · [Log autograder](../../lab/results/pytest-core.txt) · [Log test cá nhân](../../lab/results/pytest-student.txt)
+Kết quả trên commit đã nêu gồm 39/39 hash khớp, 20 test hạ tầng đạt, 27 test autograder đạt và 20 ca test cá nhân đạt, tổng cộng 67/67. [Test cá nhân](../../lab/tests/student/test_agents.py) · [Log autograder](../../lab/results/pytest-core.txt) · [Log test cá nhân](../../lab/results/pytest-student.txt)
 
 ## Bonus và tự đánh giá
 
@@ -89,7 +90,7 @@ Kết quả trên commit đã nêu gồm 39/39 hash khớp, 20 test hạ tầng 
 | C3 Compact | 15/15 | Nén nhiều lần giữ fact và recent, giảm prompt ở Stress. |
 | C4 Baseline | 10/10 | Nhớ cùng thread và kiểm chứng counter. |
 | C5 Persistent recall | 15/15 | Test tạo instance mới và so prompt chính xác. |
-| C6 Correction, nhiễu, user | 10/10 | Test cả dữ kiện hiện tại và giá trị cũ hoặc nhiễu. |
+| C6 Correction, nhiễu, user | 10/10 | Kiểm tra tách user, cập nhật fact và bỏ qua nhiễu bằng các ca ngoài dataset có đọc lại hồ sơ và recall sau khi tạo instance mới. |
 | C7 Chỉ số | 10/10 | Sáu cột và công thức phía trên. |
 | C8 Giao thức | 10/10 | Test spy của autograder và hai lần chạy lặp lại. |
 | C9 Test cá nhân | 5/5 | Bốn ca có assertion hành vi. |
@@ -100,6 +101,6 @@ Kết quả trên commit đã nêu gồm 39/39 hash khớp, 20 test hạ tầng 
 
 ## AI, tài liệu tham khảo và khó khăn
 
-Codex hỗ trợ đọc đề, đề xuất và triển khai code, viết các ca test, chạy kiểm chứng, phân tích benchmark và soạn báo cáo. Các con số lấy từ output chạy thật. Sinh viên cần tự chạy lại, kiểm tra các ca ngoài dataset và chuẩn bị giải thích vì sao chọn tách hồ sơ khỏi summary, cách xác định một lần nén và cách phân biệt hai bộ đếm token. [Quy định sử dụng AI](../../docs/RULES.md)
+Codex hỗ trợ đọc đề, đề xuất và triển khai code, viết các ca test, chạy kiểm chứng, phân tích benchmark và soạn báo cáo. Ở lần kiểm tra lại C6, Codex tái hiện lỗi ngoài dataset, cập nhật bộ trích xuất và bổ sung test hồi quy. Các con số lấy từ output chạy thật. Sinh viên cần tự chạy lại, kiểm tra các ca ngoài dataset và chuẩn bị giải thích vì sao chọn tách hồ sơ khỏi summary, cách xác định một lần nén và cách phân biệt hai bộ đếm token. [Quy định sử dụng AI](../../docs/RULES.md)
 
 Nguồn tham khảo gồm yêu cầu checkpoint, hợp đồng phép đo và helper tiếng Việt do đề cấp. Phần khó là câu có nhiều thông tin cùng lúc, nhất là khi từ khóa về nghề hoặc địa điểm xuất hiện trong câu hỏi hoặc khi nhắc lại thông tin cũ. Ca test ở trên kiểm tra cả giá trị đúng và giá trị cần loại để phát hiện lỗi mà điểm recall theo chuỗi có thể bỏ sót. [Checkpoint](../../docs/CHECKPOINTS.md) · [Hợp đồng](../../docs/contracts.md) · [Helper tiếng Việt](../../lab/src/vi_text.py)
